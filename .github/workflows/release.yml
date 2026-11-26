@@ -1,0 +1,53 @@
+# Reusable workflow: called by each product repo.
+# On pull requests into main: checks that the CHANGELOG matches the version that would be tagged.
+# On push to main: creates and pushes the semantic version tag in the calling repo.
+name: Semantic release check and tag
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    name: Check version and changelog
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check out the central release scripts
+        uses: actions/checkout@v4
+        with:
+          repository: venkatjk/central-release
+          path: .central-release
+
+      - name: Dry-run release check
+        run: bash .central-release/scripts/release.sh --dry-run
+
+  release:
+    name: Create semantic version tag
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check out the central release scripts
+        uses: actions/checkout@v4
+        with:
+          repository: venkatjk/central-release
+          path: .central-release
+
+      - name: Create and push tag
+        run: bash .central-release/scripts/release.sh
