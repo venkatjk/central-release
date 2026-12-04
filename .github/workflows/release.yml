@@ -1,6 +1,10 @@
 # Reusable workflow: called by each product repo.
 # On pull requests into main: checks that the CHANGELOG matches the version that would be tagged.
 # On push to main: creates and pushes the semantic version tag in the calling repo.
+#
+# The release job pushes the tag as a GitHub App, not with GITHUB_TOKEN, so the tag push
+# can trigger other workflows. Callers must pass the App credentials with `secrets: inherit`
+# (or explicitly), and must grant `contents: write`.
 name: Semantic release check and tag
 
 on:
@@ -37,17 +41,35 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Resolve App bot identity for the tag
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+        run: |
+          bot_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          echo "TAGGER_NAME=${APP_SLUG}[bot]" >> "$GITHUB_ENV"
+          echo "TAGGER_EMAIL=${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_ENV"
+
       - name: Check out the calling repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Check out the central release scripts
         uses: actions/checkout@v4
         with:
           repository: venkatjk/central-release
           path: .central-release
+          token: ${{ steps.app-token.outputs.token }}
 
       - name: Create and push tag
         run: bash .central-release/scripts/release.sh
