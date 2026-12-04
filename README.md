@@ -38,14 +38,17 @@ jobs:
     uses: venkatjk/central-release/.github/workflows/release.yml@main
     permissions:
       contents: write
+    secrets: inherit
 ```
+
+`secrets: inherit` passes the release GitHub App credentials to the reusable workflow. The calling repo must have the App installed, and the org must provide `RELEASE_APP_ID` (variable) and `RELEASE_APP_PRIVATE_KEY` (secret).
 
 The calling repo needs `CHANGELOG.md` in its root. Its main-branch protection should require the `Check version and changelog` check.
 
 ## Access
 
 - If this repo is private, product repos in other organisations or without access to it cannot call the workflow or check out its scripts. Make it internal or public, or grant access in the repo's Actions settings.
-- Tag creation uses the calling repo's `GITHUB_TOKEN`, so the calling repo must allow `github-actions[bot]` to push `v*` tags (see its tag protection settings).
+- Tag creation uses a GitHub App token (Contents: read and write) instead of `GITHUB_TOKEN`, so tag pushes trigger other workflows. The App must be allowed to push `v*` tags: add it to the bypass list of any tag ruleset or protection that blocks tag creation.
 
 ## Files
 

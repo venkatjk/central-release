@@ -103,9 +103,12 @@ if [[ "$DRY_RUN" == true ]]; then
   exit 0
 fi
 
-# 7. Create the annotated tag on HEAD and push it. -c keeps the identity out of the repo config.
-git -c user.name="github-actions[bot]" \
-    -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+# 7. Create the annotated tag on HEAD and push it. The tagger is the release GitHub App's
+# bot identity (set by the workflow in TAGGER_NAME / TAGGER_EMAIL). -c keeps it out of the repo config.
+TAGGER_NAME="${TAGGER_NAME:-github-actions[bot]}"
+TAGGER_EMAIL="${TAGGER_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+git -c user.name="$TAGGER_NAME" \
+    -c user.email="$TAGGER_EMAIL" \
     tag -a "$TAG" -m "Release ${TAG}" HEAD
 git push origin "refs/tags/${TAG}"
 echo "Created and pushed ${TAG}."
